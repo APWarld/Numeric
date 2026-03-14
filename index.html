@@ -248,12 +248,12 @@ border:none;
 
 <script type="module">
 
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
-import {getDatabase,ref,set,get,push,onChildAdded,onValue,update} from "https://www.gstatic.com/firebasejs/10.5.0/firebase-database.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
+import { getDatabase, ref, set, get, push, onChildAdded, onValue, update } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-database.js";
 
-/* firebase */
+/* FIREBASE */
 
-const firebaseConfig={
+const firebaseConfig = {
 apiKey:"AIzaSyDpSlI_r7pC2n6209ztiAh9rNIUoVB1D6c",
 authDomain:"sample-firease-ai-app-ef781.firebaseapp.com",
 databaseURL:"https://sample-firease-ai-app-ef781-default-rtdb.firebaseio.com",
@@ -263,240 +263,268 @@ messagingSenderId:"736202263316",
 appId:"1:736202263316:web:9e7d5988bc7e4b700f9001"
 };
 
-const app=initializeApp(firebaseConfig);
-const db=getDatabase(app);
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
 
-/* state */
+/* STATE */
 
-let currentUser=null
-let currentChat=null
+let currentUser = null;
+let currentChat = null;
 
-/* loader */
+/* LOADER */
 
-function showLoad(t){
-loader.style.display="flex"
-loaderText.textContent=t
+function showLoad(text){
+loader.style.display="flex";
+loaderText.textContent=text;
 }
 
 function hideLoad(){
-loader.style.display="none"
+loader.style.display="none";
 }
 
-/* account */
+/* CREATE ACCOUNT */
 
-createBtn.onclick=async()=>{
+createBtn.onclick = async () => {
 
-const id=createId.value.trim()
+const id = createId.value.trim();
 
-if(id.length!==6)return alert("6 digit id")
+if(!/^[0-9]{6}$/.test(id)){
+alert("ID must be 6 digits");
+return;
+}
 
-showLoad("creating")
+showLoad("Creating account");
 
-const snap=await get(ref(db,"users/"+id))
+const userRef = ref(db,"users/"+id);
+const snap = await get(userRef);
 
 if(snap.exists()){
-hideLoad()
-return alert("user exists")
+hideLoad();
+alert("User already exists");
+return;
 }
 
-await set(ref(db,"users/"+id),{contacts:{}})
+await set(userRef,{
+contacts:{}
+});
 
-hideLoad()
+/* DIRECT LOGIN AFTER CREATE */
 
-login(id)
+currentUser = id;
 
-}
+accountPage.style.display="none";
+contactsPage.style.display="block";
 
-loginBtn.onclick=()=>login(loginId.value.trim())
+hideLoad();
 
-async function login(id){
+loadContacts();
 
-showLoad("logging in")
+};
 
-const snap=await get(ref(db,"users/"+id))
+/* LOGIN */
+
+loginBtn.onclick = async () => {
+
+const id = loginId.value.trim();
+
+showLoad("Logging in");
+
+const snap = await get(ref(db,"users/"+id));
 
 if(!snap.exists()){
-hideLoad()
-return alert("user not found")
+hideLoad();
+alert("User not found");
+return;
 }
 
-currentUser=id
+currentUser=id;
 
-accountPage.style.display="none"
+accountPage.style.display="none";
+contactsPage.style.display="block";
 
-contactsPage.style.display="block"
+hideLoad();
 
-hideLoad()
+loadContacts();
 
-loadContacts()
+};
 
-}
-
-/* contacts */
+/* CONTACT LIST */
 
 function loadContacts(){
 
-onValue(ref(db,"users/"+currentUser+"/contacts"),snap=>{
+onValue(ref(db,"users/"+currentUser+"/contacts"), snap=>{
 
-contacts.innerHTML=""
+contacts.innerHTML="";
 
 snap.forEach(c=>{
 
-const id=c.key
+const id=c.key;
 
-const div=document.createElement("div")
+const div=document.createElement("div");
 
-div.className="contact"
+div.className="contact";
+div.textContent=id;
 
-div.textContent=id
+div.onclick=()=>openChat(id);
 
-div.onclick=()=>openChat(id)
+contacts.appendChild(div);
 
-contacts.appendChild(div)
+});
 
-})
-
-})
+});
 
 }
 
-/* add contact */
+/* ADD CONTACT */
 
-addBtn.onclick=async()=>{
+addBtn.onclick = async ()=>{
 
-const id=prompt("contact id")
+const id = prompt("Enter contact ID");
 
-if(!id)return
+if(!id) return;
 
-showLoad("adding")
+showLoad("Adding contact");
 
-const snap=await get(ref(db,"users/"+id))
+const snap = await get(ref(db,"users/"+id));
 
 if(!snap.exists()){
-hideLoad()
-return alert("user not found")
+hideLoad();
+alert("User not found");
+return;
 }
 
-await set(ref(db,"users/"+currentUser+"/contacts/"+id),true)
+await set(ref(db,"users/"+currentUser+"/contacts/"+id),true);
 
-hideLoad()
+hideLoad();
 
-}
+};
 
-/* chat */
+/* OPEN CHAT */
 
 function openChat(id){
 
-currentChat=id
+currentChat=id;
 
-contactsPage.style.display="none"
+contactsPage.style.display="none";
+chatPage.style.display="flex";
 
-chatPage.style.display="flex"
+chatTitle.textContent=id;
 
-chatTitle.textContent=id
+chat.innerHTML="";
 
-chat.innerHTML=""
+const chatKey=[currentUser,id].sort().join("-");
 
-const key=[currentUser,id].sort().join("-")
-
-const chatRef=ref(db,"messages/"+key)
+const chatRef=ref(db,"messages/"+chatKey);
 
 onChildAdded(chatRef,data=>{
 
-const m=data.val()
+const m=data.val();
+m.id=data.key;
 
-m.id=data.key
-
-renderMsg(m)
+renderMsg(m);
 
 if(m.from!==currentUser && !m.read){
 
-update(ref(db,"messages/"+key+"/"+m.id),{read:true})
+update(ref(db,"messages/"+chatKey+"/"+m.id),{
+read:true
+});
 
 }
 
-})
+});
 
 }
 
-/* render message */
+/* RENDER MESSAGE */
 
 function renderMsg(m){
 
-const div=document.createElement("div")
+const mine = m.from===currentUser;
 
-const mine=m.from===currentUser
+const div=document.createElement("div");
 
-div.className="msg "+(mine?"mine":"theirs")
+div.className="msg "+(mine?"mine":"theirs");
 
-let text=m.text
+let text=m.text;
 
 if(m.deleted){
-
-text=mine?"You deleted this message":"This message was deleted"
-
+text = mine ? "You deleted this message" : "This message was deleted";
 }
 
-const time=new Date(m.time).toLocaleTimeString([],{
+const time = new Date(m.time).toLocaleTimeString([],{
 hour:"2-digit",
 minute:"2-digit"
-})
+});
 
-let ticks=""
+let ticks="";
 
 if(mine){
-
-ticks=m.read?"✓✓":"✓"
-
+ticks = m.read ? "✓✓" : "✓";
 }
 
 div.innerHTML=`
 <div>${text}</div>
 <div class="time">${time} ${ticks}</div>
-`
+`;
+
+/* DELETE MESSAGE */
 
 if(mine && !m.deleted){
 
 div.oncontextmenu=e=>{
-e.preventDefault()
+e.preventDefault();
 
 if(confirm("Delete message?")){
+deleteMsg(m);
+}
 
-deleteMsg(m)
+};
 
 }
 
+/* MOBILE LONG PRESS */
+
+let pressTimer;
+
+div.ontouchstart=()=>{
+pressTimer=setTimeout(()=>{
+if(confirm("Delete message?")){
+deleteMsg(m);
+}
+},600);
+};
+
+div.ontouchend=()=>{
+clearTimeout(pressTimer);
+};
+
+chat.appendChild(div);
+
+chat.scrollTop=chat.scrollHeight;
+
 }
 
-}
-
-chat.appendChild(div)
-
-chat.scrollTop=chat.scrollHeight
-
-}
-
-/* delete */
+/* DELETE FUNCTION */
 
 function deleteMsg(m){
 
-const key=[currentUser,currentChat].sort().join("-")
+const chatKey=[currentUser,currentChat].sort().join("-");
 
-update(ref(db,"messages/"+key+"/"+m.id),{
+update(ref(db,"messages/"+chatKey+"/"+m.id),{
 deleted:true
-})
+});
 
 }
 
-/* send */
+/* SEND MESSAGE */
 
-sendBtn.onclick=()=>{
+sendBtn.onclick = ()=>{
 
-const text=msgInput.value.trim()
+const text=msgInput.value.trim();
 
-if(!text)return
+if(!text) return;
 
-const key=[currentUser,currentChat].sort().join("-")
+const chatKey=[currentUser,currentChat].sort().join("-");
 
 const msg={
 from:currentUser,
@@ -504,24 +532,22 @@ text:text,
 time:Date.now(),
 read:false,
 deleted:false
-}
+};
 
-push(ref(db,"messages/"+key),msg)
+push(ref(db,"messages/"+chatKey),msg);
 
-msgInput.value=""
+msgInput.value="";
 
-}
+};
 
-/* back */
+/* BACK BUTTON */
 
-backBtn.onclick=()=>{
+backBtn.onclick = ()=>{
 
-chatPage.style.display="none"
+chatPage.style.display="none";
+contactsPage.style.display="block";
 
-contactsPage.style.display="block"
-
-}
-
+};
 </script>
 
 </body>
